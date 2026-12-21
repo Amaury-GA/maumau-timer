@@ -4,7 +4,7 @@ Minuteur de sport par intervalles, sans rien de superflu.
 
 - Séances : préparation, effort, repos, séries, tours, repos entre les tours, retour au calme.
 - Exercices facultatifs, affichés à chaque effort.
-- Grand affichage en couleur selon la phase, bips, vibrations et annonce vocale.
+- Grand affichage en couleur selon la phase, bips, vibrations, compte à rebours vocal (3, 2, 1 puis toutes les 10 secondes) et annonce des exercices.
 - L'écran reste allumé pendant la séance. Fonctionne hors ligne, rien n'est envoyé.
 
 ## Installer sur le téléphone

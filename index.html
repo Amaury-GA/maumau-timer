@@ -158,6 +158,7 @@ body:has(#run:not([hidden])) #toast{bottom:auto;top:calc(76px + env(safe-area-in
   <div class="body">
     <label class="tick" for="obeep"><input type="checkbox" id="obeep">Bips (3, 2, 1 et changement de phase)</label>
     <label class="tick" for="ovib"><input type="checkbox" id="ovib">Vibrations</label>
+    <label class="tick" for="ocount"><input type="checkbox" id="ocount">Compte à rebours vocal (3, 2, 1, bip et toutes les 10 secondes)</label>
     <label class="tick" for="ovoice"><input type="checkbox" id="ovoice">Annonce vocale des phases et exercices</label>
     <p class="hint">Le son ne passe que si l'appli est à l'écran : elle ne peut pas sonner téléphone verrouillé. L'écran reste donc allumé pendant la séance.</p>
     <span class="lab">Sauvegarde</span>
@@ -207,7 +208,7 @@ const get=k=>new Promise(r=>{if(!db)return r(undefined);const q=db.transaction('
 const put=(k,v)=>new Promise(r=>{if(!db)return r(false);try{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r(true);t.onerror=t.onabort=()=>r(false)}catch(e){r(false)}});
 async function commit(msg,undo){renderList();const ok=await put('list',list);if(ok)navigator.storage?.persist?.().catch(()=>{});if(msg||!ok)toast(ok?msg:'Attention : ce navigateur refuse de garder les séances',ok?undo:null)}
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const OPT=Object.assign({beep:true,vib:true,voice:false},ls.get('maumau-timer-reglages',{}));
+const OPT=Object.assign({beep:true,vib:true,voice:false,count:true},ls.get('maumau-timer-reglages',{}));
 const SEED=[
  {name:'Tabata',prep:10,work:20,rest:10,reps:8,sets:1,long:0,cool:0,ex:[],color:'#c8391b',fav:true},
  {name:'HIIT 3 tours',prep:10,work:40,rest:20,reps:6,sets:3,long:60,cool:0,ex:['Jumping jacks','Squats','Pompes','Fentes','Mountain climbers','Gainage'],color:'#1f5fa8',fav:false},
@@ -235,6 +236,8 @@ function audio(){try{ac||=new (window.AudioContext||window.webkitAudioContext)()
 function tone(f,len,at=0,vol=.35){if(!OPT.beep||!ac)return;try{const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.setValueAtTime(vol,t+len-.03);g.gain.linearRampToValueAtTime(0,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len+.02)}catch(e){}}
 const vib=p=>{if(OPT.vib)try{navigator.vibrate?.(p)}catch(e){}};
 function say(t){if(!OPT.voice||!t||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
+function speak(t){if(!window.speechSynthesis)return false;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t));u.lang='fr-FR';u.rate=1.15;speechSynthesis.speak(u);return true}catch(e){return false}}
+function count(rem,ph){if(rem>=1&&rem<=3&&ph.d>=4){if(!(OPT.count&&speak(rem)))tone(rem===1?880:660,.12)}else if(OPT.count&&rem>=10&&rem%10===0&&rem<ph.d)speak(rem)}
 function cue(p){if(p.k==='work'){tone(1046,.45);vib([250])}else{tone(660,.45);vib([120,80,120])}
  say(p.k==='work'?(p.ex||'Effort'):p.k==='rest'?'Repos':PH[p.k][0])}
 const finishCue=()=>{tone(784,.18);tone(988,.18,.2);tone(1318,.5,.4);vib([300,100,300,100,500]);say('Terminé, bravo')};
@@ -257,7 +260,7 @@ function tick(){if(!R?.on){clearInterval(timer);return}
  if(p>=R.tot){R.on=false;R.done=true;R.el=R.tot;clearInterval(timer);finishCue();ls.set('maumau-timer-run',null);sleep();draw();return}
  const i=at(p),ph=R.P[i],rem=Math.ceil(R.st[i]+ph.d-p);
  if(i!==lastI){lastI=i;lastRem=rem;cue(ph)}
- else if(rem!==lastRem){lastRem=rem;if(rem<=3&&rem>=1&&ph.d>=4)tone(rem===1?880:660,.12);if(rem%1===0)save()}
+ else if(rem!==lastRem){lastRem=rem;count(rem,ph);if(rem%1===0)save()}
  if(!$('run').hidden)draw()}
 
 /* ---------- Écran de séance ---------- */
@@ -356,7 +359,7 @@ $('edel').onclick=()=>{const i=list.findIndex(s=>s.id===ed.id);if(i<0)return;con
  if(depth())history.go(-Math.min(depth(),2));else back()};
 
 /* ---------- Réglages et sauvegarde ---------- */
-for(const [id,k] of [['obeep','beep'],['ovib','vib'],['ovoice','voice']]){$(id).checked=OPT[k];$(id).onchange=e=>{OPT[k]=e.target.checked;ls.set('maumau-timer-reglages',OPT);if(k==='voice'&&OPT.voice){say('Annonce vocale activée')}if(k==='beep'){audio();tone(880,.15)}}}
+for(const [id,k] of [['obeep','beep'],['ovib','vib'],['ocount','count'],['ovoice','voice']]){$(id).checked=OPT[k];$(id).onchange=e=>{OPT[k]=e.target.checked;ls.set('maumau-timer-reglages',OPT);if(k==='voice'&&OPT.voice){say('Annonce vocale activée')}if(k==='count'&&OPT.count)speak('3, 2, 1');if(k==='beep'){audio();tone(880,.15)}}}
 const dump=()=>JSON.stringify({app:'maumau-timer',version:1,date:new Date().toISOString(),list});
 $('exp').onclick=()=>{const d=new Date(),n=`maumau-timer-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;
  const a=document.createElement('a');a.href=URL.createObjectURL(new File([dump()],n,{type:'application/json'}));a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Copie envoyée dans les téléchargements')};

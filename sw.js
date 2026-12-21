@@ -1,6 +1,6 @@
 // Ouvre l'appli sans connexion : tout est servi depuis le téléphone d'abord.
 // Changez VERSION à chaque mise à jour des fichiers.
-const VERSION = 'maumau-timer-v1';
+const VERSION = 'maumau-timer-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './lib/outfit.woff2'];
 
 self.addEventListener('install', e => {
